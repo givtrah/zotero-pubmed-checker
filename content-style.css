@@ -1,0 +1,25 @@
+
+/* content-style.css - Styles for the status indicator on the page */
+
+.zotero-status-indicator-single {
+  font-size: 16px;
+  font-weight: bold;
+  color: #d9534f; /* Red text color */
+  margin-bottom: 8px;
+  padding: 5px;
+  border-radius: 4px;
+  background-color: #f2dede; /* Light red background */
+  border: 1px solid #ebccd1; /* Red border */
+  text-align: center;
+}
+
+.zotero-status-indicator-search {
+  font-size: 14px;
+  font-weight: bold;
+  color: #d9534f; /* Red text color */
+  margin-right: 8px;
+  /* This creates the "red mark" effect before the title */
+  display: block;
+  margin-bottom: 4px;
+}
+
