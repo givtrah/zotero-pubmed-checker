@@ -1,4 +1,3 @@
-
 // background.js - Handles API calls and communication between scripts.
 
 // Main message listener for all incoming requests
@@ -57,42 +56,56 @@ function handleBatchCheck(pmids, sendResponse) {
         });
 }
 
-// Function to call the Zotero API for a single PMID
+/**
+ * Function to call the Zotero Local Client API for a single PMID.
+ * This is the robust method as it searches directly by identifier type.
+ */
 async function checkIfInZotero(pmid) {
+    const localApiUrl = 'http://127.0.0.1:23119/connector/query';
+    
+    // Query object specifies the identifier type and the value
+    const query = {
+        'idType': 'PMID',
+        'id': pmid 
+    };
+
     try {
-        const { zoteroUserId, zoteroApiKey } = await browser.storage.sync.get(["zoteroUserId", "zoteroApiKey"]);
-
-        if (!zoteroUserId || !zoteroApiKey) {
-            return { status: 'error', message: 'Zotero User ID or API Key not set.' };
-        }
-
-        const url = `https://api.zotero.org/users/${zoteroUserId}/items?q=${pmid}&itemType=-attachment&tag=-trash`;
-
-        const response = await fetch(url, {
-            method: 'GET',
+        const response = await fetch(localApiUrl, {
+            method: 'POST',
             headers: {
-                'Zotero-API-Version': '3',
-                'Authorization': `Bearer ${zoteroApiKey}`
-            }
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(query)
         });
 
         if (!response.ok) {
-            if (response.status === 403) {
-                return { status: 'error', message: 'Forbidden. Check Zotero API key.' };
-            }
-            throw new Error(`Zotero API request failed: ${response.statusText}`);
+            console.error(`[Zotero Local API] Request failed. Status: ${response.status}`);
+            return { 
+                status: 'error', 
+                message: `Zotero local client is likely not running or the connector is blocked (Status ${response.status}).` 
+            };
         }
 
         const data = await response.json();
-
-        if (data.length > 0) {
-            return { status: 'found', message: `Found in Zotero. (PMID: ${pmid})` };
-        } else {
-            return { status: 'notFound', message: `Not found in Zotero. (PMID: ${pmid})` };
+        
+        // The local API returns an array of matched items
+        if (data && data.length > 0) {
+            // Check if any returned item is NOT in the trash
+            const isFound = data.some(item => !item.inTrash);
+            
+            if (isFound) {
+                return { status: 'found', message: `Found in local Zotero library. (PMID: ${pmid})` };
+            }
         }
+        
+        return { status: 'notFound', message: `Not found in local Zotero library. (PMID: ${pmid})` };
+
     } catch (error) {
-        console.error('Zotero API check failed:', error);
-        return { status: 'error', message: error.message };
+        console.error('[Zotero Local API] Check failed:', error);
+        // This catch block will often run if the connection to the port (23119) fails
+        return { 
+            status: 'error', 
+            message: `Could not connect to Zotero client. Ensure it is running and 'http://127.0.0.1:23119/*' is in manifest permissions.` 
+        };
     }
 }
-
