@@ -11,7 +11,9 @@
   "host_permissions": [
     "https://api.zotero.org/",
     "https://*.pubmed.ncbi.nlm.nih.gov/*",
-		"http://127.0.0.1:23119/*"
+		"http://127.0.0.1:23119/*",
+		"http://127.0.0.1/*",
+		"http://localhost/*"
   ],
   "action": {
     "default_popup": "popup.html",
@@ -47,9 +49,9 @@
     "48": "icons/icon-48.png",
     "128": "icons/icon-128.png"
   },
-  "browser_specific_settings": {
+ 	"browser_specific_settings": {
     "gecko": {
-      "id": "zotero-checker@your-domain.com"
+      "id": "zotero-pubmed-checker@yourdomain.com"
     }
 	}
 }

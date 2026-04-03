@@ -1,5 +1,10 @@
 // background.js - Handles API calls and communication between scripts.
 
+// Cache for local library items to avoid repeated API calls
+let libraryItemsCache = null;
+let libraryItemsCacheTime = 0;
+const LIBRARY_CACHE_TTL = 5 * 60 * 1000; // 5 minutes cache validity
+
 // Main message listener for all incoming requests
 browser.runtime.onMessage.addListener((request, sender, sendResponse) => {
     // Command from content script to check a list of PMIDs automatically
@@ -30,6 +35,49 @@ browser.runtime.onMessage.addListener((request, sender, sendResponse) => {
     }
 });
 
+// Fetch the entire local Zotero library from the connector
+async function fetchLibraryItems() {
+    const now = Date.now();
+    const localApiUrl = 'http://127.0.0.1:23119/api/users/0/items?qmode=everything';
+
+    try {
+        console.log('[Zotero Local API] Fetching library items...');
+
+        // Check if we should use cached data
+        if (libraryItemsCache && (now - libraryItemsCacheTime) < LIBRARY_CACHE_TTL) {
+            console.log('[Zotero Local API] Using cached library data');
+            return libraryItemsCache;
+        }
+
+        // Fetch from the Zotero connector with the required headers
+        // Based on the Logseq plugin approach
+        const response = await fetch(localApiUrl, {
+            method: 'GET',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-Zotero-Connector-API-Version': '3.0',
+                'zotero-allowed-request': 'true'
+            },
+            credentials: 'include'
+        });
+
+        if (response.ok) {
+            const data = await response.json();
+            console.log('[Zotero Local API] Successfully fetched library items:', data.length);
+            libraryItemsCache = data;
+            libraryItemsCacheTime = now;
+            return data;
+        } else {
+            console.error(`[Zotero Local API] Failed to fetch library. Status: ${response.status}`);
+            return null;
+        }
+
+    } catch (error) {
+        console.error('[Zotero Local API] Fetch failed:', error);
+        return null;
+    }
+}
+
 // Handles the actual API calls for a batch of PMIDs
 function handleBatchCheck(pmids, sendResponse) {
     if (!pmids || pmids.length === 0) {
@@ -57,55 +105,28 @@ function handleBatchCheck(pmids, sendResponse) {
 }
 
 /**
- * Function to call the Zotero Local Client API for a single PMID.
- * This is the robust method as it searches directly by identifier type.
+ * Check if a single PMID exists in the local Zotero library.
+ * This approach first fetches the entire library, then searches locally.
  */
 async function checkIfInZotero(pmid) {
-    const localApiUrl = 'http://127.0.0.1:23119/connector/query';
-    
-    // Query object specifies the identifier type and the value
-    const query = {
-        'idType': 'PMID',
-        'id': pmid 
-    };
+    // Fetch the library first (required - you can't query by single PMID)
+    const items = await fetchLibraryItems();
 
-    try {
-        const response = await fetch(localApiUrl, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify(query)
-        });
-
-        if (!response.ok) {
-            console.error(`[Zotero Local API] Request failed. Status: ${response.status}`);
-            return { 
-                status: 'error', 
-                message: `Zotero local client is likely not running or the connector is blocked (Status ${response.status}).` 
-            };
-        }
-
-        const data = await response.json();
-        
-        // The local API returns an array of matched items
-        if (data && data.length > 0) {
-            // Check if any returned item is NOT in the trash
-            const isFound = data.some(item => !item.inTrash);
-            
-            if (isFound) {
-                return { status: 'found', message: `Found in local Zotero library. (PMID: ${pmid})` };
-            }
-        }
-        
-        return { status: 'notFound', message: `Not found in local Zotero library. (PMID: ${pmid})` };
-
-    } catch (error) {
-        console.error('[Zotero Local API] Check failed:', error);
-        // This catch block will often run if the connection to the port (23119) fails
-        return { 
-            status: 'error', 
-            message: `Could not connect to Zotero client. Ensure it is running and 'http://127.0.0.1:23119/*' is in manifest permissions.` 
+    if (!items || !Array.isArray(items)) {
+        return {
+            status: 'error',
+            message: 'Could not retrieve library data from Zotero.'
         };
     }
+
+    console.log(`[Zotero Local API] Searching ${items.length} items for PMID: ${pmid}`);
+
+    // Search for exact PMID match (case-sensitive)
+    const foundItem = items.find(item => item.data?.PMID === String(pmid));
+
+    if (foundItem) {
+        return { status: 'found', message: `Found in local Zotero library. (PMID: ${pmid})` };
+    }
+
+    return { status: 'notFound', message: `Not found in local Zotero library. (PMID: ${pmid})` };
 }

@@ -26,11 +26,13 @@ function displayPluginConfirmation() {
 
 // Main function to find and check all PMIDs currently visible on the page
 function runAutomaticCheck() {
+		console.log('[Content Script] Running automatic check...');
 		// Inject plugin working message
 //		displayPluginConfirmation();
 
     // Determine page type by looking at URL
 		const currentURL = window.location.href;
+		console.log('[Content Script] Current URL:', currentURL);
 		const isSearchPage = currentURL.includes('?term=');
 
 		if (isSearchPage) {
@@ -73,12 +75,14 @@ function handleSingleArticlePage() {
 // Handler for search results pages
 function handleSearchResultsPage() {
     const articles = document.querySelectorAll('.docsum-content');
+    console.log('[Content Script] Found', articles.length, 'article elements');
     const pmidsToCheck = [];
 
     articles.forEach(article => {
         const pmidElement = article.querySelector('.docsum-pmid');
         if (pmidElement) {
             const pmid = pmidElement.textContent.trim();
+            console.log('[Content Script] Found PMID:', pmid);
             // Check only new PMIDs that haven't been processed yet
             if (!checkedPmids.has(pmid)) {
                 checkedPmids.add(pmid);
@@ -91,10 +95,17 @@ function handleSearchResultsPage() {
 
     // If new articles were found, send them to the background script for checking
     if (pmidsToCheck.length > 0) {
+        console.log('[Content Script] Sending', pmidsToCheck.length, 'PMIDs to background script');
         browser.runtime.sendMessage({ command: "batchCheckZotero", pmids: pmidsToCheck })
             .then(results => {
+                console.log('[Content Script] Received results:', results);
                 displaySearchResultsStatus(results);
+            })
+            .catch(error => {
+                console.error('[Content Script] Error sending message to background:', error);
             });
+    } else {
+        console.log('[Content Script] No new PMIDs to check');
     }
 }
 
@@ -118,17 +129,28 @@ function displaySingleArticleStatus(result) {
 
 // Injects a status mark on search results if they are in Zotero
 function displaySearchResultsStatus(results) {
+    console.log('[Content Script] Displaying search results status');
+    console.log('[Content Script] Results:', results);
+
     for (const pmid in results) {
-        if (results[pmid].status === 'found') {
+        const result = results[pmid];
+        console.log('[Content Script] Checking PMID', pmid, 'Status:', result.status);
+
+        if (result.status === 'found') {
             const articleElement = document.querySelector(`.docsum-wrap[data-pmid='${pmid}']`);
+            console.log('[Content Script] Found article element for PMID', pmid, ':', articleElement);
+
             // Check that we have an element and that it doesn't already have an indicator
             if (articleElement && !articleElement.querySelector('.zotero-status-indicator-search')) {
+                console.log('[Content Script] Adding indicator for PMID', pmid);
+
                 const indicator = document.createElement('span');
                 indicator.textContent = '● In Zotero';
                 indicator.classList.add('zotero-status-indicator-search');
-                
+
                 const titleElement = articleElement.querySelector('.docsum-title');
                 if (titleElement) {
+                    console.log('[Content Script] Inserting indicator before title');
                     // Place the indicator right before the article title
                     titleElement.insertAdjacentElement('beforebegin', indicator);
                 }
