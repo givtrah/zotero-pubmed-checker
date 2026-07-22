@@ -89,29 +89,27 @@ function main() {
 
 async function checkZotero(pmid) {
     console.log('[Content Script] Checking single PMID:', pmid);
-    
-    // Add status indicator immediately
-    const indicator = document.createElement('div');
+
+    const indicator = document.createElement('span');
     indicator.id = 'zotero-status';
-    indicator.style.cssText = 'font-size: 12px; font-weight: bold; color: orange; margin: 5px 0;';
+    indicator.className = 'zotero-inline-status';
     indicator.textContent = 'Checking...';
-    
+
     const titleElement = document.querySelector('.heading-title');
     if (titleElement) {
         titleElement.parentNode.insertBefore(indicator, titleElement);
     }
-    
+
     try {
-        // Try to get response from background script
-        const response = await browser.runtime.sendMessage({ 
-            command: "batchCheckZotero", 
-            pmids: [pmid] 
+        const response = await browser.runtime.sendMessage({
+            command: "batchCheckZotero",
+            pmids: [pmid]
         });
-        
+
         console.log('[Content Script] Background response:', response);
-        
+
         if (response && response[pmid] && response[pmid].status === 'found') {
-            indicator.style.color = 'green';
+            indicator.className = 'zotero-inline-status zotero-inline-status--found';
             indicator.textContent = '✔ In Zotero';
         } else {
             cancelZotero(pmid);
@@ -126,36 +124,40 @@ function cancelZotero(pmid) {
     console.log('[Content Script] Cancelling check for PMID:', pmid);
     const indicator = document.getElementById('zotero-status');
     if (indicator && checkedPmids.has(pmid)) {
-        indicator.style.color = 'red';
+        indicator.className = 'zotero-inline-status zotero-inline-status--notfound';
         indicator.textContent = '✘ Not in Zotero';
     }
 }
 
 async function batchCheckZotero(pmids, elementMap) {
     console.log('[Content Script] Batch check - total PMIDs:', pmids.length);
-    
+
     try {
-        const response = await browser.runtime.sendMessage({ 
-            command: "batchCheckZotero", 
-            pmids: pmids 
+        const response = await browser.runtime.sendMessage({
+            command: "batchCheckZotero",
+            pmids: pmids
         });
-        
+
         console.log('[Content Script] Batch response:', response);
-        
+
         if (response) {
             for (const [pmid, data] of Object.entries(response)) {
                 if (data.status === 'found') {
                     const article = elementMap.get(pmid);
                     if (article) {
                         console.log('[Content Script] Status for', pmid, ': FOUND');
-                        
+
+                        if (article.querySelector('.zotero-inline-status')) {
+                            continue;
+                        }
+
                         const indicator = document.createElement('span');
-                        indicator.style.cssText = 'color: blue; font-weight: bold; margin-left: 5px;';
-                        indicator.textContent = '✔ In Zotero';
-                        
+                        indicator.className = 'zotero-inline-status zotero-inline-status--found';
+                        indicator.textContent = ' ✔ In Zotero';
+
                         const titleEl = article.querySelector('.docsum-title');
                         if (titleEl) {
-                            titleEl.insertAdjacentElement('beforebegin', indicator);
+                            titleEl.appendChild(indicator);
                         }
                     }
                 }
