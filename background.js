@@ -13,6 +13,24 @@ browser.runtime.onMessage.addListener((request, sender, sendResponse) => {
         return true; // Indicates asynchronous response
     }
 
+    // Command from content script to check if Zotero is reachable
+    if (request.command === "pingZotero") {
+        (async () => {
+            try {
+                const res = await fetch('http://127.0.0.1:23119/connector/ping', {
+                    headers: {
+                        'X-Zotero-Connector-API-Version': '3.0',
+                        'zotero-allowed-request': 'true'
+                    }
+                });
+                sendResponse({ ok: res.ok });
+            } catch {
+                sendResponse({ ok: false });
+            }
+        })();
+        return true;
+    }
+
     // Command from popup to initiate a manual check/re-check on the page
     if (request.command === "checkZotero") {
         browser.tabs.query({ active: true, currentWindow: true }).then(tabs => {

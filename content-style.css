@@ -1,6 +1,29 @@
 
 /* content-style.css - Styles for the status indicator on the page */
 
+.zotero-checker-badge {
+  position: fixed;
+  top: 8px;
+  right: 16px;
+  z-index: 99999;
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  color: #b71c1c;
+  background: #ffebee;
+  border: 1px solid #ef9a9a;
+  border-radius: 4px;
+  padding: 4px 10px;
+  pointer-events: none;
+  user-select: none;
+}
+
+.zotero-checker-badge.error {
+  color: #fff;
+  background: #b71c1c;
+  border-color: #b71c1c;
+}
+
 .zotero-status-indicator-single {
   font-size: 16px;
   font-weight: bold;

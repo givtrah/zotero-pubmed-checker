@@ -9,6 +9,40 @@ let retryCount = 0;
 
 console.log('[Content Script] Variables initialized');
 
+// Small badge at the top of the page so the user knows the extension is active
+function showExtensionBadge() {
+    const existing = document.getElementById('zotero-checker-badge');
+    if (existing) return;
+    const badge = document.createElement('div');
+    badge.id = 'zotero-checker-badge';
+    badge.className = 'zotero-checker-badge';
+    badge.textContent = 'Zotero-pubmed-checker active';
+    document.body.appendChild(badge);
+}
+
+function showZoteroErrorBadge() {
+    const existing = document.getElementById('zotero-checker-badge');
+    if (existing) return;
+    const badge = document.createElement('div');
+    badge.id = 'zotero-checker-badge';
+    badge.className = 'zotero-checker-badge error';
+    badge.textContent = 'Zotero-pubmed-checker unable to access local Zotero, is it running?';
+    document.body.appendChild(badge);
+}
+
+async function checkZoteroLocalApi() {
+    try {
+        const result = await browser.runtime.sendMessage({ command: "pingZotero" });
+        if (result && result.ok) {
+            showExtensionBadge();
+        } else {
+            showZoteroErrorBadge();
+        }
+    } catch {
+        showZoteroErrorBadge();
+    }
+}
+
 function main() {
     console.log('[Content Script] Main function starting');
     
@@ -185,6 +219,7 @@ function init() {
     
     if (document.readyState === 'complete') {
         console.log('[Content Script] Document already ready');
+        checkZoteroLocalApi();
         runWithRetry(main, MAX_RETRIES);
         setTimeout(setupMutationObserver, 2000);
     } else {
@@ -197,6 +232,7 @@ function init() {
             if (document.readyState === 'complete') {
                 clearInterval(interval);
                 console.log('[Content Script] Document ready after', retry, 'retries');
+                checkZoteroLocalApi();
                 runWithRetry(main, MAX_RETRIES);
                 setTimeout(setupMutationObserver, 2000);
             } else if (retry >= maxRetries) {
